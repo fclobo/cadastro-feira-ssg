@@ -1,6 +1,6 @@
 // Guarda a página no aparelho para ela abrir mesmo sem internet.
 // Ao publicar uma versão nova, troque o número abaixo.
-const CACHE = "ssg-feira-v2.0.0";
+const CACHE = "ssg-feira-v2.0.1";
 const ARQUIVOS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (e) => {
