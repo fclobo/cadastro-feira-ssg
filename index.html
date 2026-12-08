@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSG Saúde · Cadastro na feira</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root { --tinta:#1d2a3a; --borda:#c9d2dc; --fundo:#f4f6f8; --verde:#1f7a4d; --amarelo:#a86b00; --vermelho:#b3261e; --azul:#1f4e8c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; font-size:16px; color:var(--tinta); background:var(--fundo); }
+  header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--borda); padding:10px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { font-size:18px; margin:0; }
+  header h1 small { font-weight:400; color:#5a6878; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--borda); border-radius:999px; padding:4px 12px; font-size:14px; background:#fff; white-space:nowrap; }
+  .chip.ok { border-color:var(--verde); color:var(--verde); }
+  .chip.esp { border-color:var(--amarelo); color:var(--amarelo); }
+  .chip.off { border-color:var(--vermelho); color:var(--vermelho); }
+  main { max-width:1180px; margin:0 auto; padding:16px 20px 40px; display:grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap:20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section.card { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:16px 18px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.04em; margin:18px 0 10px; display:flex; align-items:center; gap:8px; }
+  h2:first-child { margin-top:0; }
+  h2 .n { display:inline-flex; width:24px; height:24px; border:2px solid var(--tinta); border-radius:4px; align-items:center; justify-content:center; font-size:13px; }
+  .grade { display:grid; grid-template-columns: repeat(6, 1fr); gap:10px 12px; }
+  .c6 { grid-column: span 6; } .c4 { grid-column: span 4; } .c3 { grid-column: span 3; } .c2 { grid-column: span 2; }
+  @media (max-width: 600px) { .c4, .c3, .c2 { grid-column: span 6; } }
+  label.campo { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; color:#3b4a5b; }
+  .obr { color:var(--vermelho); }
+  input[type=text], input[type=tel], input[type=email], textarea { font:inherit; padding:9px 10px; border:1px solid var(--borda); border-radius:6px; width:100%; background:#fff; }
+  input:focus, textarea:focus { outline:2px solid var(--azul); outline-offset:0; border-color:var(--azul); }
+  .erro input, .erro textarea { border-color:var(--vermelho); background:#fff6f5; }
+  .dica { font-weight:400; font-size:12px; color:var(--vermelho); min-height:14px; }
+  .opcoes { display:flex; flex-wrap:wrap; gap:8px 18px; padding:4px 0; }
+  .opcoes label { display:flex; align-items:center; gap:6px; font-size:15px; cursor:pointer; }
+  input[type=checkbox] { width:18px; height:18px; }
+  .grupo-titulo { font-size:13px; font-weight:600; color:#3b4a5b; margin-top:6px; }
+  .lgpd { margin-top:14px; padding:10px 12px; border:1px dashed var(--borda); border-radius:8px; }
+  .lgpd.erro { border-color:var(--vermelho); background:#fff6f5; }
+  .acoes { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  button { font:inherit; padding:10px 18px; border-radius:8px; border:1px solid var(--borda); background:#fff; cursor:pointer; }
+  button.prim { background:var(--azul); border-color:var(--azul); color:#fff; font-weight:600; }
+  button.perigo { color:var(--vermelho); border-color:var(--vermelho); }
+  button:disabled { opacity:.5; cursor:default; }
+  .aviso-edicao { display:none; background:#fff8e6; border:1px solid #f0d28a; border-radius:8px; padding:8px 12px; margin-bottom:12px; font-size:14px; }
+  .lista-topo { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+  .lista-topo input { flex:1; }
+  ul.lista { list-style:none; margin:0; padding:0; max-height:60vh; overflow:auto; }
+  ul.lista li { border-bottom:1px solid #edf0f3; padding:8px 4px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  ul.lista li:hover { background:#f6f9fc; }
+  ul.lista .nome { font-weight:600; }
+  ul.lista .sub { font-size:13px; color:#5a6878; }
+  .estado { font-size:12px; white-space:nowrap; }
+  .estado.ok { color:var(--verde); } .estado.esp { color:var(--amarelo); }
+  .vazio { color:#5a6878; font-size:14px; padding:10px 0; }
+  .rodape-lista { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--tinta); color:#fff; padding:12px 20px; border-radius:8px; font-size:15px; display:none; z-index:10; max-width:90vw; }
+  .config { font-size:13px; color:#5a6878; margin-top:14px; }
+  .config summary { cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SSG Saúde · Cadastro de pacientes <small id="nomeEvento"></small></h1>
+  <div class="chips">
+    <span class="chip" id="chipRede">verificando conexão…</span>
+    <span class="chip" id="chipFila">0 aguardando envio</span>
+    <span class="chip" id="chipTotal">0 cadastros neste aparelho</span>
+  </div>
+</header>
+
+<main>
+<section class="card">
+  <div class="aviso-edicao" id="avisoEdicao">Você está corrigindo um cadastro já salvo. Clique em <b>Salvar correção</b> ou em <b>Novo cadastro</b> para desistir.</div>
+  <form id="form" autocomplete="off" novalidate>
+    <div class="grade">
+      <label class="campo c6" id="L_responsavel"><span>Responsável pelo cadastro (equipe SSG) <span class="obr">*</span></span>
+        <input type="text" id="responsavel" placeholder="Seu nome — fica gravado para os próximos cadastros"><span class="dica"></span></label>
+    </div>
+
+    <h2><span class="n">1</span> Dados do paciente</h2>
+    <div class="grade">
+      <label class="campo c6" id="L_nome"><span>Nome completo <span class="obr">*</span></span><input type="text" id="nome"><span class="dica"></span></label>
+      <label class="campo c2" id="L_nascimento">Data de nascimento<input type="text" id="nascimento" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10"><span class="dica"></span></label>
+      <label class="campo c2" id="L_rg">RG<input type="text" id="rg"><span class="dica"></span></label>
+      <label class="campo c2" id="L_cpf">CPF<input type="text" id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"><span class="dica"></span></label>
+      <label class="campo c6" id="L_endereco">Endereço<input type="text" id="endereco"><span class="dica"></span></label>
+      <label class="campo c3" id="L_telefone"><span>Telefone / celular (WhatsApp) <span class="obr">*</span></span><input type="tel" id="telefone" inputmode="numeric" placeholder="(43) 99999-9999" maxlength="15"><span class="dica"></span></label>
+      <label class="campo c3" id="L_email">E-mail<input type="email" id="email"><span class="dica"></span></label>
+    </div>
+
+    <h2><span class="n">2</span> Preferências de contato</h2>
+    <div class="grupo-titulo">Melhor forma de contato</div>
+    <div class="opcoes" data-grupo="forma">
+      <label><input type="checkbox" value="WhatsApp"> WhatsApp</label>
+      <label><input type="checkbox" value="Ligação"> Ligação</label>
+      <label><input type="checkbox" value="E-mail"> E-mail</label>
+    </div>
+    <div class="grupo-titulo">Melhor período</div>
+    <div class="opcoes" data-grupo="periodo">
+      <label><input type="checkbox" value="Manhã"> Manhã</label>
+      <label><input type="checkbox" value="Tarde"> Tarde</label>
+    </div>
+
+    <h2><span class="n">3</span> Solicitação de agendamento</h2>
+    <div class="grupo-titulo">Deseja agendar</div>
+    <div class="opcoes" data-grupo="agendar">
+      <label><input type="checkbox" value="Consulta médica"> Consulta médica</label>
+      <label><input type="checkbox" value="Exame"> Exame</label>
+      <label><input type="checkbox" value="Outro"> Outro</label>
+    </div>
+    <div class="grade" style="margin-top:8px">
+      <label class="campo c6" id="L_especialidade">Especialidade / consulta ou exame desejado<textarea id="especialidade" rows="2"></textarea><span class="dica"></span></label>
+    </div>
+
+    <h2><span class="n">4</span> Observações / informações para o retorno</h2>
+    <div class="grade">
+      <label class="campo c6" id="L_observacoes"><textarea id="observacoes" rows="3"></textarea><span class="dica"></span></label>
+    </div>
+
+    <div class="lgpd" id="L_autoriza">
+      <label class="opcoes" style="padding:0"><span style="display:flex;gap:8px;align-items:flex-start">
+        <input type="checkbox" id="autoriza" style="margin-top:2px">
+        <span>O paciente <b>autoriza a SSG Saúde a entrar em contato</b> pelos meios informados para agendamento e retorno, e a guardar estes dados para essa finalidade. <span class="obr">*</span></span>
+      </span></label>
+      <span class="dica"></span>
+    </div>
+
+    <div class="acoes">
+      <button type="submit" class="prim" id="btnSalvar">Salvar e começar outro</button>
+      <button type="button" id="btnNovo">Novo cadastro (limpar tela)</button>
+      <button type="button" class="perigo" id="btnExcluir" style="display:none">Excluir este cadastro</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">Cadastros deste aparelho</h2>
+  <div class="lista-topo"><input type="text" id="busca" placeholder="Buscar por nome ou telefone"></div>
+  <ul class="lista" id="lista"></ul>
+  <div class="rodape-lista">
+    <button type="button" id="btnEnviar">Enviar agora</button>
+    <button type="button" id="btnCopia">Baixar cópia de segurança (.csv)</button>
+  </div>
+  <details class="config" id="config">
+    <summary>Configuração (só o Fernando)</summary>
+    <p>Endereço de envio: <code id="cfgUrl"></code></p>
+    <p>Aparelho: <code id="cfgAparelho"></code> · Versão: <code id="cfgVersao"></code></p>
+  </details>
+</section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO — preencher antes de publicar
+   ===================================================================== */
+const CONFIG = {
+  // URL "/exec" do Apps Script publicado (ver LEIA-ME). Vazio = só grava no aparelho.
+  ENVIO_URL: "",
+  EVENTO: "Feira · dezembro/2026",
+  VERSAO: "2.0.0",
+};
+
+/* =====================================================================
+   Armazenamento local: cada cadastro fica no navegador deste aparelho
+   até a planilha confirmar que recebeu. Nunca se apaga sozinho.
+   ===================================================================== */
+const CHAVE = "ssg_feira_cadastros_v2";
+const CHAVE_RESP = "ssg_feira_responsavel";
+const CHAVE_APARELHO = "ssg_feira_aparelho";
+
+function lerTodos() {
+  try { return JSON.parse(localStorage.getItem(CHAVE) || "[]"); } catch (e) { return []; }
+}
+function gravarTodos(lista) { localStorage.setItem(CHAVE, JSON.stringify(lista)); }
+function aparelho() {
+  let a = localStorage.getItem(CHAVE_APARELHO);
+  if (!a) { a = "NB-" + Math.random().toString(36).slice(2, 7).toUpperCase(); localStorage.setItem(CHAVE_APARELHO, a); }
+  return a;
+}
+function novoId() {
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+}
+function agora() { return new Date().toISOString(); }
+
+/* ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const CAMPOS = ["nome", "nascimento", "rg", "cpf", "endereco", "telefone", "email", "especialidade", "observacoes"];
+const GRUPOS = ["forma", "periodo", "agendar"];
+let editandoId = null;
+
+function grupo(nome) { return document.querySelector(`.opcoes[data-grupo="${nome}"]`); }
+function lerGrupo(nome) { return [...grupo(nome).querySelectorAll("input:checked")].map(i => i.value).join(", "); }
+function marcarGrupo(nome, valor) {
+  const v = (valor || "").split(",").map(s => s.trim());
+  grupo(nome).querySelectorAll("input").forEach(i => { i.checked = v.includes(i.value); });
+}
+
+/* ---- máscaras ---- */
+function so(d) { return (d || "").replace(/\D/g, ""); }
+function mascaraData(v) { const d = so(v).slice(0, 8); return d.replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2})\/(\d{2})(\d)/, "$1/$2/$3"); }
+function mascaraCpf(v) { const d = so(v).slice(0, 11); return d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1-$2"); }
+function mascaraFone(v) {
+  const d = so(v).slice(0, 11);
+  if (d.length <= 2) return d.length ? "(" + d : "";
+  if (d.length <= 6) return `(${d.slice(0,2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+  return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+}
+$("nascimento").addEventListener("input", e => e.target.value = mascaraData(e.target.value));
+$("cpf").addEventListener("input", e => e.target.value = mascaraCpf(e.target.value));
+$("telefone").addEventListener("input", e => e.target.value = mascaraFone(e.target.value));
+
+/* ---- validação ---- */
+function cpfValido(c) {
+  c = so(c); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+  for (const t of [9, 10]) {
+    let s = 0; for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i);
+    let d = (s * 10) % 11; if (d === 10) d = 0; if (d !== +c[t]) return false;
+  }
+  return true;
+}
+function dataValida(v) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v); if (!m) return false;
+  const d = new Date(+m[3], +m[2] - 1, +m[1]);
+  return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d <= new Date();
+}
+function erro(id, msg) {
+  const L = $("L_" + id); L.classList.toggle("erro", !!msg);
+  const dica = L.querySelector(".dica"); if (dica) dica.textContent = msg || "";
+  return msg ? 1 : 0;
+}
+function validar() {
+  let n = 0;
+  n += erro("responsavel", $("responsavel").value.trim() ? "" : "Escreva seu nome.");
+  n += erro("nome", $("nome").value.trim().split(/\s+/).length >= 2 ? "" : "Nome e sobrenome.");
+  const nasc = $("nascimento").value.trim();
+  n += erro("nascimento", !nasc || dataValida(nasc) ? "" : "Data inválida.");
+  const cpf = $("cpf").value.trim();
+  n += erro("cpf", !cpf || cpfValido(cpf) ? "" : "CPF inválido. Confira ou deixe em branco.");
+  const fone = so($("telefone").value);
+  n += erro("telefone", fone.length === 10 || fone.length === 11 ? "" : "DDD + número.");
+  const email = $("email").value.trim();
+  n += erro("email", !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "E-mail inválido.");
+  n += erro("autoriza", $("autoriza").checked ? "" : "Sem a autorização não dá para salvar.");
+  return n === 0;
+}
+
+/* ---- formulário ---- */
+function limpar() {
+  editandoId = null;
+  CAMPOS.forEach(c => { $(c).value = ""; });
+  GRUPOS.forEach(g => marcarGrupo(g, ""));
+  $("autoriza").checked = false;
+  ["responsavel", ...CAMPOS, "autoriza"].forEach(c => { const L = $("L_" + c); if (L) erro(c, ""); });
+  $("avisoEdicao").style.display = "none";
+  $("btnExcluir").style.display = "none";
+  $("btnSalvar").textContent = "Salvar e começar outro";
+  $("nome").focus();
+}
+
+function salvar(ev) {
+  if (ev) ev.preventDefault();
+  try {
+    if (!validar()) {
+      toast("Corrija os campos em vermelho.");
+      const primeiro = document.querySelector(".erro");
+      if (primeiro) { primeiro.scrollIntoView({ behavior: "smooth", block: "center" }); const i = primeiro.querySelector("input,textarea"); if (i) i.focus(); }
+      return;
+    }
+    localStorage.setItem(CHAVE_RESP, $("responsavel").value.trim());
+    const lista = lerTodos();
+    const dados = {};
+    CAMPOS.forEach(c => dados[c] = $(c).value.trim());
+    GRUPOS.forEach(g => dados[g] = lerGrupo(g));
+    dados.responsavel = $("responsavel").value.trim();
+    dados.autoriza = "Sim";
+    if (editandoId) {
+      const r = lista.find(x => x.id === editandoId);
+      Object.assign(r, dados, { atualizado_em: agora(), enviado: false });
+      toast("Correção salva neste aparelho.");
+    } else {
+      lista.push({ id: novoId(), criado_em: agora(), atualizado_em: agora(), aparelho: aparelho(),
+                   evento: CONFIG.EVENTO, status: "ativo", enviado: false, ...dados });
+      toast("Cadastro salvo neste aparelho.");
+    }
+    gravarTodos(lista);
+    limpar();
+    desenhar();
+    enviar();
+  } catch (e) {
+    alert("Não foi possível salvar: " + e.message + "\nNão feche esta tela; chame o Fernando.");
+  }
+}
+
+function abrir(id) {
+  const r = lerTodos().find(x => x.id === id); if (!r) return;
+  limpar();
+  editandoId = id;
+  CAMPOS.forEach(c => $(c).value = r[c] || "");
+  GRUPOS.forEach(g => marcarGrupo(g, r[g]));
+  $("autoriza").checked = r.autoriza === "Sim";
+  $("avisoEdicao").style.display = "block";
+  $("btnExcluir").style.display = "inline-block";
+  $("btnSalvar").textContent = "Salvar correção";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function excluir() {
+  if (!editandoId) return;
+  if (!confirm("Excluir este cadastro? Ele some da lista e fica marcado como excluído na planilha.")) return;
+  const lista = lerTodos();
+  const r = lista.find(x => x.id === editandoId);
+  r.status = "excluido"; r.atualizado_em = agora(); r.enviado = false;
+  gravarTodos(lista);
+  limpar(); desenhar(); enviar();
+  toast("Cadastro excluído.");
+}
+
+/* ---- lista ---- */
+function desenhar() {
+  const todos = lerTodos();
+  const ativos = todos.filter(r => r.status !== "excluido");
+  const q = $("busca").value.trim().toLowerCase();
+  const qd = so(q);
+  const vis = ativos.filter(r => !q || (r.nome || "").toLowerCase().includes(q) || (qd && so(r.telefone).includes(qd)))
+                    .sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+  const ul = $("lista");
+  ul.innerHTML = "";
+  if (!vis.length) ul.innerHTML = `<li class="vazio">${q ? "Nada encontrado." : "Nenhum cadastro ainda."}</li>`;
+  vis.forEach(r => {
+    const li = document.createElement("li");
+    const hora = new Date(r.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    li.innerHTML = `<div><div class="nome"></div><div class="sub"></div></div>
+      <div class="estado ${r.enviado ? "ok" : "esp"}">${r.enviado ? "✓ na planilha" : "● aguardando"}</div>`;
+    li.querySelector(".nome").textContent = r.nome;
+    li.querySelector(".sub").textContent = `${r.telefone} · ${hora} · ${r.responsavel}`;
+    li.onclick = () => abrir(r.id);
+    ul.appendChild(li);
+  });
+  const fila = todos.filter(r => !r.enviado).length;
+  $("chipTotal").textContent = `${ativos.length} cadastro${ativos.length === 1 ? "" : "s"} neste aparelho`;
+  $("chipFila").textContent = fila ? `${fila} aguardando envio` : "tudo enviado";
+  $("chipFila").className = "chip " + (fila ? "esp" : "ok");
+}
+
+/* ---- envio para a planilha ---- */
+let enviando = false;
+async function enviar(manual) {
+  if (enviando) return;
+  if (!CONFIG.ENVIO_URL) { if (manual) toast("Envio não configurado: os cadastros ficam só neste aparelho."); estadoRede(false, "sem envio configurado"); return; }
+  const pend = lerTodos().filter(r => !r.enviado);
+  if (!pend.length) {
+    // nada pendente: só confere se a planilha responde, para o indicador ficar certo
+    try { const r = await fetch(CONFIG.ENVIO_URL); estadoRede((await r.json()).ok === true); }
+    catch (e) { estadoRede(false); }
+    if (manual) toast("Nada para enviar: está tudo na planilha.");
+    return;
+  }
+  enviando = true;
+  try {
+    const lote = pend.slice(0, 50).map(({ enviado, ...r }) => r);
+    const resp = await fetch(CONFIG.ENVIO_URL, { method: "POST", body: JSON.stringify({ registros: lote }) });
+    const j = await resp.json();
+    if (!j.ok) throw new Error(j.erro || "a planilha recusou");
+    const recebidos = new Map(j.recebidos.map(x => [x.id, x.atualizado_em]));
+    const lista = lerTodos();
+    lista.forEach(r => { if (recebidos.get(r.id) === r.atualizado_em) r.enviado = true; });
+    gravarTodos(lista);
+    estadoRede(true);
+    desenhar();
+    if (manual) toast(`${recebidos.size} enviado(s) para a planilha.`);
+    if (pend.length > 50) setTimeout(enviar, 500);
+  } catch (e) {
+    estadoRede(false);
+    if (manual) toast("Sem conexão com a planilha agora. Os cadastros continuam salvos aqui e vão sozinhos depois.");
+  } finally { enviando = false; }
+}
+function estadoRede(ok, txt) {
+  const c = $("chipRede");
+  c.textContent = txt || (ok ? "conectado à planilha" : "sem internet — salvando no aparelho");
+  c.className = "chip " + (ok ? "ok" : "off");
+}
+
+/* ---- cópia de segurança ---- */
+function baixarCopia() {
+  const cols = ["id", "criado_em", "atualizado_em", "evento", "aparelho", "responsavel", "status", "nome", "nascimento", "rg", "cpf",
+                "endereco", "telefone", "email", "forma", "periodo", "agendar", "especialidade", "observacoes", "autoriza", "enviado"];
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const linhas = [cols.join(";"), ...lerTodos().map(r => cols.map(c => esc(r[c])).join(";"))];
+  const blob = new Blob(["﻿" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `cadastros_feira_${aparelho()}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", 3500);
+}
+
+/* ---- início ---- */
+$("form").addEventListener("submit", salvar);
+$("btnNovo").onclick = limpar;
+$("btnExcluir").onclick = excluir;
+$("btnEnviar").onclick = () => enviar(true);
+$("btnCopia").onclick = baixarCopia;
+$("busca").addEventListener("input", desenhar);
+document.addEventListener("keydown", e => { if (e.ctrlKey && e.key === "Enter") salvar(e); });
+window.addEventListener("online", () => enviar());
+window.addEventListener("offline", () => estadoRede(false));
+window.addEventListener("beforeunload", e => { if (lerTodos().some(r => !r.enviado)) { e.preventDefault(); e.returnValue = ""; } });
+
+$("nomeEvento").textContent = "· " + CONFIG.EVENTO;
+$("responsavel").value = localStorage.getItem(CHAVE_RESP) || "";
+$("cfgUrl").textContent = CONFIG.ENVIO_URL || "(não configurado)";
+$("cfgAparelho").textContent = aparelho();
+$("cfgVersao").textContent = CONFIG.VERSAO;
+desenhar();
+enviar();
+setInterval(enviar, 30000);
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+($("responsavel").value ? $("nome") : $("responsavel")).focus();
+</script>
+</body>
+</html>

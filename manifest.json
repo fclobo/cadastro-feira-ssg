@@ -1,0 +1,9 @@
+{
+  "name": "SSG Saúde · Cadastro na feira",
+  "short_name": "Cadastro SSG",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#1f4e8c",
+  "lang": "pt-BR"
+}
