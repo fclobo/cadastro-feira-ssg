@@ -82,7 +82,7 @@
     <h2><span class="n">1</span> Dados do paciente</h2>
     <div class="grade">
       <label class="campo c6" id="L_nome"><span>Nome completo <span class="obr">*</span></span><input type="text" id="nome"><span class="dica"></span></label>
-      <label class="campo c2" id="L_nascimento">Data de nascimento<input type="text" id="nascimento" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10"><span class="dica"></span></label>
+      <label class="campo c2" id="L_nascimento">Data de nascimento<input type="text" id="nascimento" inputmode="numeric" placeholder="dd/mm/aa ou dd/mm/aaaa" maxlength="10"><span class="dica"></span></label>
       <label class="campo c2" id="L_rg">RG<input type="text" id="rg"><span class="dica"></span></label>
       <label class="campo c2" id="L_cpf">CPF<input type="text" id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"><span class="dica"></span></label>
       <label class="campo c6" id="L_endereco">Endereço<input type="text" id="endereco"><span class="dica"></span></label>
@@ -160,8 +160,8 @@
 const CONFIG = {
   // URL "/exec" do Apps Script publicado (ver LEIA-ME). Vazio = só grava no aparelho.
   ENVIO_URL: "https://script.google.com/macros/s/AKfycbwzspF2T83pUuu-9OG0euGXBn9s3M1xShAavy2Z6FR_XYJ0bpQYFaXi3-9yjGeFPvGJSw/exec",
-  EVENTO: "Feira · dezembro/2026",
-  VERSAO: "2.0.1",
+  EVENTO: "Tarobá Cidade e Provopar · 12/12/2026",
+  VERSAO: "2.0.2",
 };
 
 /* =====================================================================
@@ -212,6 +212,7 @@ function mascaraFone(v) {
   return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
 }
 $("nascimento").addEventListener("input", e => e.target.value = mascaraData(e.target.value));
+$("nascimento").addEventListener("blur", e => e.target.value = completarAno(e.target.value));
 $("cpf").addEventListener("input", e => e.target.value = mascaraCpf(e.target.value));
 $("telefone").addEventListener("input", e => e.target.value = mascaraFone(e.target.value));
 
@@ -223,6 +224,12 @@ function cpfValido(c) {
     let d = (s * 10) % 11; if (d === 10) d = 0; if (d !== +c[t]) return false;
   }
   return true;
+}
+// Ano com 2 dígitos (26/06/77): até o ano atual vira 20xx, acima vira 19xx.
+function completarAno(v) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{2})$/.exec(v.trim()); if (!m) return v;
+  const atual = new Date().getFullYear() % 100;
+  return `${m[1]}/${m[2]}/${+m[3] <= atual ? "20" : "19"}${m[3]}`;
 }
 function dataValida(v) {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v); if (!m) return false;
@@ -238,6 +245,7 @@ function validar() {
   let n = 0;
   n += erro("responsavel", $("responsavel").value.trim() ? "" : "Escreva seu nome.");
   n += erro("nome", $("nome").value.trim().split(/\s+/).length >= 2 ? "" : "Nome e sobrenome.");
+  $("nascimento").value = completarAno($("nascimento").value);
   const nasc = $("nascimento").value.trim();
   n += erro("nascimento", !nasc || dataValida(nasc) ? "" : "Data inválida.");
   const cpf = $("cpf").value.trim();
