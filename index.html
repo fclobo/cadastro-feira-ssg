@@ -142,7 +142,9 @@
   <div class="rodape-lista">
     <button type="button" id="btnEnviar">Enviar agora</button>
     <button type="button" id="btnCopia">Baixar cópia de segurança (.csv)</button>
+    <button type="button" id="btnLimparEnviados">Apagar deste aparelho os que já estão na planilha</button>
   </div>
+  <p class="sub" style="margin:8px 0 0">Os cadastros que já estão na planilha saem deste aparelho sozinhos no dia seguinte.</p>
   <details class="config" id="config">
     <summary>Configuração (só o Fernando)</summary>
     <p>Endereço de envio: <code id="cfgUrl"></code></p>
@@ -161,12 +163,14 @@ const CONFIG = {
   // URL "/exec" do Apps Script publicado (ver LEIA-ME). Vazio = só grava no aparelho.
   ENVIO_URL: "https://script.google.com/macros/s/AKfycbwzspF2T83pUuu-9OG0euGXBn9s3M1xShAavy2Z6FR_XYJ0bpQYFaXi3-9yjGeFPvGJSw/exec",
   EVENTO: "Tarobá Cidade e Provopar · 12/12/2026",
-  VERSAO: "2.0.2",
+  VERSAO: "2.0.3",
 };
 
 /* =====================================================================
    Armazenamento local: cada cadastro fica no navegador deste aparelho
-   até a planilha confirmar que recebeu. Nunca se apaga sozinho.
+   até a planilha confirmar que recebeu. Depois de confirmado, sai do
+   aparelho na virada do dia (ou antes, pelo botão). O que não foi
+   confirmado nunca se apaga.
    ===================================================================== */
 const CHAVE = "ssg_feira_cadastros_v2";
 const CHAVE_RESP = "ssg_feira_responsavel";
@@ -356,6 +360,32 @@ function desenhar() {
   $("chipFila").className = "chip " + (fila ? "esp" : "ok");
 }
 
+/* ---- limpeza: tira do aparelho o que a planilha já confirmou ---- */
+function diaLocal(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("sv"); }
+function removerEnviados(soDiasAnteriores) {
+  const hoje = diaLocal(new Date().toISOString());
+  const lista = lerTodos();
+  const fica = lista.filter(r => !r.enviado || (soDiasAnteriores && diaLocal(r.atualizado_em) >= hoje));
+  const saiu = lista.length - fica.length;
+  if (saiu) {
+    gravarTodos(fica);
+    if (editandoId && !fica.some(r => r.id === editandoId)) limpar();
+    desenhar();
+  }
+  return saiu;
+}
+function limparEnviadosManual() {
+  const n = lerTodos().filter(r => r.enviado).length;
+  if (!n) { toast("Nada para apagar: nenhum cadastro deste aparelho está confirmado na planilha."); return; }
+  const fila = lerTodos().filter(r => !r.enviado).length;
+  if (!confirm(`Apagar deste aparelho ${n} cadastro(s) que já estão na planilha?` +
+               (fila ? `
+
+Os ${fila} que ainda aguardam envio continuam aqui.` : ""))) return;
+  removerEnviados(false);
+  toast(`${n} cadastro(s) apagado(s) deste aparelho. Continuam na planilha.`);
+}
+
 /* ---- envio para a planilha ---- */
 let enviando = false;
 async function enviar(manual) {
@@ -418,6 +448,7 @@ $("btnNovo").onclick = limpar;
 $("btnExcluir").onclick = excluir;
 $("btnEnviar").onclick = () => enviar(true);
 $("btnCopia").onclick = baixarCopia;
+$("btnLimparEnviados").onclick = limparEnviadosManual;
 $("busca").addEventListener("input", desenhar);
 document.addEventListener("keydown", e => { if (e.ctrlKey && e.key === "Enter") salvar(e); });
 window.addEventListener("online", () => enviar());
@@ -429,9 +460,10 @@ $("responsavel").value = localStorage.getItem(CHAVE_RESP) || "";
 $("cfgUrl").textContent = CONFIG.ENVIO_URL || "(não configurado)";
 $("cfgAparelho").textContent = aparelho();
 $("cfgVersao").textContent = CONFIG.VERSAO;
+removerEnviados(true);
 desenhar();
 enviar();
-setInterval(enviar, 30000);
+setInterval(() => { removerEnviados(true); enviar(); }, 30000);
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
